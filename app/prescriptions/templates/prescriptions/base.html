@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RxPortal{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7f8; color: #1d2b33; }
+    header { background: #0f5f5c; color: #fff; padding: 12px 24px; display: flex; gap: 24px; align-items: center; }
+    header a { color: #fff; text-decoration: none; }
+    header strong { font-size: 1.2rem; margin-right: auto; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .card b { display: block; font-size: 1.8rem; }
+    table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 12px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e3e8ea; }
+    .msg { padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; background: #e3f4ef; }
+    .msg.error { background: #fbe4e4; }
+    button { background: #0f5f5c; color: #fff; border: 0; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    footer { text-align: center; color: #6b7b83; font-size: .8rem; margin: 32px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>RxPortal</strong>
+    <a href="{% url 'dashboard' %}">Dashboard</a>
+    <a href="{% url 'prescription_list' %}">Prescriptions</a>
+    <a href="/admin/">Admin</a>
+  </header>
+  <main>
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>Demo app with fake data. Served by host {{ request.get_host }}.</footer>
+</body>
+</html>

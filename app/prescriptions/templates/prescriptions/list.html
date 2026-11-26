@@ -1,0 +1,18 @@
+{% extends "prescriptions/base.html" %}
+{% block content %}
+<h1>Prescriptions</h1>
+<form method="get"><input name="q" value="{{ q }}" placeholder="Search patient name"> <button>Search</button></form>
+<table>
+  <tr><th>#</th><th>Patient</th><th>Medication</th><th>Doctor</th><th>Refills left</th><th>Next refill</th><th>Status</th></tr>
+  {% for rx in page %}
+  <tr><td><a href="{% url 'prescription_detail' rx.pk %}">{{ rx.pk }}</a></td><td>{{ rx.patient }}</td>
+      <td>{{ rx.medication }}</td><td>{{ rx.doctor }}</td><td>{{ rx.refills_left }}</td>
+      <td>{{ rx.next_refill_due }}</td><td>{{ rx.get_status_display }}</td></tr>
+  {% endfor %}
+</table>
+<p>
+  {% if page.has_previous %}<a href="?q={{ q }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?q={{ q }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+</p>
+{% endblock %}

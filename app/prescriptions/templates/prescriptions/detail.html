@@ -1,0 +1,30 @@
+{% extends "prescriptions/base.html" %}
+{% block content %}
+<h1>Prescription #{{ rx.pk }}</h1>
+<div class="card">
+  <p><b style="display:inline;font-size:1rem">{{ rx.medication }}</b>, {{ rx.dosage }}, qty {{ rx.quantity }}</p>
+  <p>Patient: {{ rx.patient }} ({{ rx.patient.phone }})<br>Prescribed by {{ rx.doctor }}</p>
+  <p>Refills used {{ rx.refills_used }} of {{ rx.refills_allowed }}. Next refill due {{ rx.next_refill_due }}. Status: {{ rx.get_status_display }}</p>
+  {% if rx.scan %}<p>Scan: <a href="{{ rx.scan.url }}">{{ rx.scan.name }}</a></p>{% endif %}
+</div>
+
+{% if rx.can_refill %}
+<h2>Request refill with home delivery</h2>
+<form method="post" action="{% url 'request_refill' rx.pk %}">{% csrf_token %}
+  <select name="pharmacy">{% for ph in pharmacies %}<option value="{{ ph.pk }}">{{ ph }}</option>{% endfor %}</select>
+  <button>Request refill</button>
+</form>
+{% endif %}
+
+<h2>Upload prescription scan</h2>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  <input type="file" name="scan" accept="image/*,application/pdf" required> <button>Upload</button>
+</form>
+
+<h2>Delivery orders</h2>
+<table>
+  <tr><th>Order</th><th>Pharmacy</th><th>Status</th><th>Created</th></tr>
+  {% for o in orders %}<tr><td>#{{ o.pk }}</td><td>{{ o.pharmacy }}</td><td>{{ o.get_status_display }}</td><td>{{ o.created_at|date:"d M H:i" }}</td></tr>
+  {% empty %}<tr><td colspan="4">None yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}
