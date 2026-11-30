@@ -1,0 +1,12 @@
+[Unit]
+Description=RxPortal scheduler (Celery beat)
+After=network.target redis-server.service
+
+[Service]
+User={{ app_user }}
+WorkingDirectory={{ app_dir }}
+ExecStart={{ venv_dir }}/bin/celery -A config beat --loglevel INFO --schedule /tmp/celerybeat-schedule
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

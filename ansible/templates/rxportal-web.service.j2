@@ -1,0 +1,12 @@
+[Unit]
+Description=RxPortal web app (Gunicorn)
+After=network.target mysql.service redis-server.service
+
+[Service]
+User={{ app_user }}
+WorkingDirectory={{ app_dir }}
+ExecStart={{ venv_dir }}/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8000 --workers 3
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

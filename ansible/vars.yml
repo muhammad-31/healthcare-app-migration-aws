@@ -1,0 +1,10 @@
+# Plain settings. Passwords are in vault.yml (encrypted).
+server_ip: 10.97.0.38            # the VM's IP from `multipass list`
+repo_url: https://github.com/muhammad-31/healthcare-app-migration-aws.git
+repo_version: main               # branch or tag to deploy
+code_dir: /opt/rxportal/code     # where the repo is cloned
+app_dir: /opt/rxportal/code/app  # the Django project inside the repo
+venv_dir: /opt/rxportal/venv
+app_user: rxportal
+db_name: rxportal
+db_user: rxportal

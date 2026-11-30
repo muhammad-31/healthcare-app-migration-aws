@@ -1,0 +1,161 @@
+- name: Set up the on-prem server (app + database on one machine)
+  hosts: onprem
+  become: true
+  vars_files:
+    - vars.yml
+    - vault.yml
+
+  tasks:
+    # ---------- 1. Packages ----------
+    - name: Install system packages
+      apt:
+        name:
+          - mysql-server
+          - redis-server
+          - nginx
+          - git
+          - python3-venv
+          - python3-dev
+          - python3-pymysql             # Ansible needs this to create the MySQL user
+          - build-essential
+          - pkg-config
+          - default-libmysqlclient-dev  # needed to build the mysqlclient driver
+        state: present
+        update_cache: true
+
+    - name: Start MySQL and Redis
+      service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - mysql
+        - redis-server
+
+    # ---------- 2. Database ----------
+    - name: Create the database
+      mysql_db:
+        name: "{{ db_name }}"
+        login_unix_socket: /run/mysqld/mysqld.sock
+
+    - name: Create the database user (access to this database only)
+      mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        priv: "{{ db_name }}.*:ALL"
+        login_unix_socket: /run/mysqld/mysqld.sock
+
+    # ---------- 3. Application ----------
+    - name: Create a system user to run the app
+      user:
+        name: "{{ app_user }}"
+        system: true
+        shell: /usr/sbin/nologin
+
+    - name: Download the code from GitHub
+      git:
+        repo: "{{ repo_url }}"
+        dest: "{{ code_dir }}"
+        version: "{{ repo_version }}"
+      notify: Restart app
+
+    - name: Install Python packages into a virtualenv
+      pip:
+        requirements: "{{ app_dir }}/requirements.txt"
+        virtualenv: "{{ venv_dir }}"
+        virtualenv_command: python3 -m venv
+      notify: Restart app
+
+    - name: Write the app config file (.env) with the secrets
+      template:
+        src: env.j2
+        dest: "{{ app_dir }}/.env"
+        owner: root
+        group: "{{ app_user }}"
+        mode: "0640"
+      notify: Restart app
+
+    - name: Create the upload folder (the app user must be able to write here)
+      file:
+        path: "{{ app_dir }}/media"
+        state: directory
+        owner: "{{ app_user }}"
+
+    - name: Run database migrations
+      command: "{{ venv_dir }}/bin/python manage.py migrate --noinput"
+      args:
+        chdir: "{{ app_dir }}"
+
+    - name: Collect static files (CSS) for Nginx
+      command: "{{ venv_dir }}/bin/python manage.py collectstatic --noinput"
+      args:
+        chdir: "{{ app_dir }}"
+
+    - name: Load fake demo data (skips if data already exists)
+      command: "{{ venv_dir }}/bin/python manage.py seed_demo"
+      args:
+        chdir: "{{ app_dir }}"
+
+    # ---------- 4. Services ----------
+    - name: Install systemd service files (web, worker, scheduler)
+      template:
+        src: "{{ item }}.service.j2"
+        dest: "/etc/systemd/system/{{ item }}.service"
+      loop:
+        - rxportal-web
+        - rxportal-worker
+        - rxportal-beat
+      notify: Restart app
+
+    - name: Start the app services
+      systemd:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+        daemon_reload: true
+      loop:
+        - rxportal-web
+        - rxportal-worker
+        - rxportal-beat
+
+    # ---------- 5. Nginx ----------
+    - name: Install the Nginx site config
+      template:
+        src: nginx-rxportal.conf.j2
+        dest: /etc/nginx/sites-enabled/rxportal.conf
+      notify: Reload nginx
+
+    - name: Remove the default Nginx welcome page
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+    # Run any pending restarts now, so the test below sees the new version.
+    - name: Apply restarts
+      meta: flush_handlers
+
+    # ---------- 6. Test ----------
+    - name: Check the app is healthy through Nginx
+      uri:
+        url: http://127.0.0.1/healthz
+      register: health
+      retries: 5
+      delay: 3
+      until: health.status == 200
+
+  handlers:
+    - name: Restart app
+      systemd:
+        name: "{{ item }}"
+        state: restarted
+        daemon_reload: true
+      loop:
+        - rxportal-web
+        - rxportal-worker
+        - rxportal-beat
+
+    - name: Reload nginx
+      service:
+        name: nginx
+        state: reloaded
